@@ -59,6 +59,38 @@ def is_phandle_change(a_byte, b_byte, from_phandle_dict, to_phandle_dict):
     )
 
 
+def get_phandle_changes_for_line(from_lines, to_lines, a_line_num, b_line_num, from_phandle_dict, to_phandle_dict):
+    """
+    Return a list of phandle changes for a single line
+
+    A line may have multiple phandle changes:
+        Ex: `'prus = <0xe8 0xe9>;' --> 'prus = <0xe5 0xe6>;'`
+
+    Return: List of changes to make to a_line and b_line:
+        ((from_line_number, phandle, node_name), (to_line_number, phandle, node_name))
+    """
+    phandle_changes = []
+
+    a_line = from_lines[a_line_num].strip()
+    b_line = to_lines[b_line_num].strip()
+    # print(f"{tag:7} a[{a_line_num}] --> b[{b_line_num}] {a_line!r:>8} --> {b_line!r}")
+
+    # Get list of 1-byte hex values from each line
+    byte_regex = re.compile(r'0x[0-9a-f]{2}')
+    a_bytes = byte_regex.findall(a_line)
+    b_bytes = byte_regex.findall(b_line)
+
+    # Compare each corresponding byte to see if it's a phandle change
+    for a_byte, b_byte in zip(a_bytes, b_bytes):
+        if is_phandle_change(a_byte, b_byte, from_phandle_dict, to_phandle_dict):
+            phandle_node = from_phandle_dict[a_byte]
+            # print(f"Phandle change: {a_byte} -> {b_byte} in node {phandle_node}")
+            change = ((a_line_num, a_byte, phandle_node), (b_line_num, b_byte, phandle_node))
+            phandle_changes.append(change)
+
+    return phandle_changes
+
+
 def get_phandle_changes(from_lines, to_lines, from_phandle_dict, to_phandle_dict):
     """
     Create a list of phandle changes
@@ -84,23 +116,9 @@ def get_phandle_changes(from_lines, to_lines, from_phandle_dict, to_phandle_dict
         # + timers = <0xd7>;
         # + memory-region = <0xd8>;
         for a_line_num, b_line_num in zip(range(i1, i2), range(j1, j2)):
-            a_line = from_lines[a_line_num].strip()
-            b_line = to_lines[b_line_num].strip()
-            # print(f"{tag:7} a[{a_line_num}] --> b[{b_line_num}] {a_line!r:>8} --> {b_line!r}")
+            temp = get_phandle_changes_for_line(from_lines, to_lines, a_line_num, b_line_num, from_phandle_dict, to_phandle_dict)
+            phandle_changes.extend(temp)
 
-            # Check if change is a phandle change
-
-            # Get list of 1-byte hex values from each line
-            a_bytes = re.findall(r'0x[0-9a-f]{2}', a_line)
-            b_bytes = re.findall(r'0x[0-9a-f]{2}', b_line)
-
-            # Compare each corresponding byte to see if it's a phandle change
-            for a_byte, b_byte in zip(a_bytes, b_bytes):
-                if is_phandle_change(a_byte, b_byte, from_phandle_dict, to_phandle_dict):
-                    phandle_node = from_phandle_dict[a_byte]
-                    # print(f"Phandle change: {a_byte} -> {b_byte} in node {phandle_node}")
-                    change = ((a_line_num, a_byte, phandle_node), (b_line_num, b_byte, phandle_node))
-                    phandle_changes.append(change)
     return phandle_changes
 
 
@@ -146,7 +164,7 @@ def main():
     apply_phandle_changes(from_lines, to_lines, phandle_changes)
 
     # Output unified diff
-    diff = difflib.unified_diff(from_lines, to_lines, FROM_FILE, TO_FILE)
+    diff = difflib.unified_diff(from_lines, to_lines, file1, file2)
     sys.stdout.writelines(diff)
     
 
