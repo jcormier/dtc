@@ -7,6 +7,9 @@ Creates a map of phandles to node paths in each file
 Compares the two files and finds phandle changes, replacing each phandle with the node path
 Outputs a unified diff of the two files with phandle changes applied
 
+Note: Its possible a non-phandle value changes in a way that exactly matches a phandle change. 
+  This script assumes that is very unlikely.
+
 Ex: 
     `'mii-rt = <0xeb>' --> 'mii-rt = <0xe8>'` is a phandle change
     - if 0xeb is in from_phandle_dict 
@@ -43,7 +46,8 @@ def create_phandle_dict(lines):
         m = capture_phandle.search(line)
         if m:
             phandle = m.group(1)
-            phandle_dict[phandle] = "/".join(current_path)
+            node_path = "/".join(current_path).replace("//", "/")
+            phandle_dict[phandle] = "&{" + node_path + "}"
     return phandle_dict
 
 
@@ -75,8 +79,8 @@ def get_phandle_changes_for_line(from_lines, to_lines, a_line_num, b_line_num, f
     b_line = to_lines[b_line_num].strip()
     # print(f"{tag:7} a[{a_line_num}] --> b[{b_line_num}] {a_line!r:>8} --> {b_line!r}")
 
-    # Get list of 1-byte hex values from each line
-    byte_regex = re.compile(r'0x[0-9a-f]{2}')
+    # Get list of hex values from each line
+    byte_regex = re.compile(r'0x[0-9a-f]+')
     a_bytes = byte_regex.findall(a_line)
     b_bytes = byte_regex.findall(b_line)
 

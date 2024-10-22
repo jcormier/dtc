@@ -5,8 +5,10 @@
 # If you want to change this to work with a generic /bin/sh, make sure
 # you fix that.
 
+# Change to script dir
+cd $(dirname $0)
 
-DTC=dtc
+DTC=./dtc
 
 source_and_sort () {
     DT="$1"
@@ -36,4 +38,5 @@ if [ $# != 2 ]; then
     exit 1
 fi
 
-diff -u <(source_and_sort "$1") <(source_and_sort "$2")
+#diff -u <(source_and_sort "$1") <(source_and_sort "$2") 
+./dtdiff.py <(source_and_sort "$1") <(source_and_sort "$2") 
